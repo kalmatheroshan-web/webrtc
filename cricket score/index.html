@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Cricket Scoreboard</title>
+
+    <style>
+        /* Modern Reset & Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0f172a;
+            /* Deep slate dark background */
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Scoreboard Card Container */
+        .scoreboard-card {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 32px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Glow effect on the card */
+        .scoreboard-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #38bdf8, #34d399);
+            /* Sky blue to emerald green */
+        }
+
+        /* Header Styles */
+        .header {
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #94a3b8;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        h2 {
+            font-size: 1.75rem;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Live Badge */
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #f87171;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 20px;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #ef4444;
+            border-radius: 50%;
+            margin-right: 6px;
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Display Area for Socket Data */
+        .score-display {
+            background-color: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            padding: 24px;
+            border: 1px solid #1e293b;
+        }
+
+        .runs {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: #34d399;
+            /* Vibrant green for runs */
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .details {
+            font-size: 1rem;
+            color: #94a3b8;
+        }
+
+        /* Simple pulse animation for the live indicator */
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+
+            50% {
+                transform: scale(1.1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="scoreboard-card">
+        <div class="live-badge">
+            <span class="live-dot"></span>Live
+        </div>
+
+        <div class="header">
+            <h1>Cricket Score</h1>
+            <h2>Runner Board</h2>
+        </div>
+
+        <div class="score-display">
+            <div id="score" class="runs">0/0</div>
+            <div id="overs" class="details">Overs: 0.0</div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+    
+        const scoreElement = document.getElementById('score');
+        const oversElement = document.getElementById('overs');
+
+        socket.on('score-change', (data) => {
+            if (data) {
+                if (data.runs !== undefined && data.wickets !== undefined) {
+                    scoreElement.innerText = `${data.runs}/${data.wickets}`;
+                }
+                if (data.overs !== undefined) {
+                    oversElement.innerText = `Overs: ${data.overs}.${data.balls}`;
+                }
+            }
+        });
+    </script>
+
+</body>
+
+</html>

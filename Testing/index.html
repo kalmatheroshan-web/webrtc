@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket Client Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --border: #334155;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        /* The overall main application card box */
+        .app-window {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+        }
+
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .profile-status {
+            text-align: right;
+        }
+
+        .profile-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .status-indicator {
+            font-size: 0.75rem;
+            color: var(--danger);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            transition: color 0.3s ease;
+        }
+
+        .status-indicator.online {
+            color: var(--success);
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group h2 {
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border-radius: 6px;
+            border: none;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* Message input send button circular override */
+        .btn-click {
+            background-color: var(--primary);
+            color: white;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .btn-click:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-connect {
+            background-color: #34d399;
+            color: #064e3b;
+        }
+
+        .btn-connect:hover {
+            background-color: var(--success);
+            color: white;
+        }
+
+        .btn-disconnect {
+            background-color: #f87171;
+            color: #7f1d1d;
+        }
+
+        .btn-disconnect:hover {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        /* Chat Window styling mechanics */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .chat-messages {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            height: 220px;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .system-msg {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+            font-style: italic;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Chat bubble class added here */
+        .chat-message {
+            font-size: 0.95rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            max-width: 75%;
+            word-break: break-word;
+        }
+
+        .chat-input-bar {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-window">
+        <div class="header-section">
+            <h2>Socket File</h2>
+            <div class="sidebar-header">
+                <div class="profile-status">
+                    <div class="profile-name">My Profile</div>
+                    <div id="status" class="status-indicator">● Offline</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="input-group">
+                <label>
+                    <h2>Enter the Room ID</h2>
+                    <input type="text" id="roomIdInput" placeholder="e.g. room-404">
+                </label>
+            </div>
+
+            <div class="button-grid">
+                <button class="btn-connect" onclick="con()">Connect</button>
+                <button class="btn-disconnect" onclick="dis()">Disconnect</button>
+            </div>
+        </div>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="chat-messages" id="chatMessages">
+                <div class="system-msg">Welcome to the room!</div>
+            </div>
+            <div class="chat-input-bar">
+                <button class="btn-disconnect" style="padding: 0.5rem 0.75rem;" onclick="dis()">✕</button>
+                <input type="text" id="msgInput" placeholder="Type a message...">
+                <button class="btn-click" onclick="handle()">></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        let socket = io({ autoConnect: false });
+        let lastKnownId = '';
+
+        const statusEl = document.getElementById('status');
+        const container = document.querySelector('.container');
+        const chatContainer = document.getElementById('chatContainer');
+        const chatMessages = document.getElementById('chatMessages');
+        const roomIdInput = document.getElementById('roomIdInput');
+        const msgInput = document.getElementById('msgInput');
+
+        // Explicit initial UI Check state configuration 
+        if (!socket.connected) {
+            container.style.display = "block";
+            chatContainer.style.display = 'none';
+        }
+
+        let roomId = '';
+        socket.on('connect', () => {
+            lastKnownId = socket.id;
+            console.log('connection of server', lastKnownId);
+
+            statusEl.textContent = '● Online';
+            statusEl.classList.add('online');
+
+            chatContainer.style.display = 'block';
+            container.style.display = 'none';
+
+            roomId = roomIdInput.value || 'Default Room';
+            socket.emit('room', { roomId: roomId });
+        });
+
+        socket.on('disconnect', () => {
+            console.log("disconnect of server", lastKnownId);
+            lastKnownId = '';
+
+            statusEl.textContent = '● Offline';
+            statusEl.classList.remove('online');
+
+            chatContainer.style.display = 'none';
+            container.style.display = 'block';
+
+            // Clean up old messages upon disconnection (optional but recommended)
+            chatMessages.innerHTML = '<div class="system-msg">Welcome to the room!</div>';
+        });
+
+        // Trigger send on Enter key inside text field
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') handle();
+        });
+
+        function handle() {
+            const val = msgInput.value.trim();
+            if (socket.connected && val !== '') {
+                socket.emit('mes', val);
+                msgInput.value = '';
+            } else if (!socket.connected) {
+                console.log('socket is not connected');
+            }
+        }
+
+        function con() {
+            if (!socket.connected)
+                socket.connect();
+        }
+
+        function dis() {
+            if (socket.connected)
+                socket.disconnect();
+        }
+
+        socket.on('self-chat', data => {
+            const newMsg = document.createElement('div');
+            newMsg.textContent = data;
+            newMsg.style.alignSelf = 'flex-end';
+            newMsg.classList.add('chat-message');
+            newMsg.style.marginLeft = 'auto';
+            newMsg.style.backgroundColor = 'var(--primary)';
+            newMsg.style.color = 'white';
+            chatMessages.appendChild(newMsg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            console.log('self', data);
+        })
+
+        socket.on('new-chat', data => {
+            const newMsg = document.createElement('div');
+            newMsg.classList.add('chat-message');
+            newMsg.textContent = data;
+
+            newMsg.style.alignSelf = 'flex-end';
+            newMsg.style.marginRight = 'auto';
+            newMsg.style.backgroundColor = 'var(--primary)';
+            newMsg.style.color = '#ffffff';
+            chatMessages.appendChild(newMsg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            console.log('new chat', data);
+        });
+        
+    </script>
+</body>
+
+</html>
