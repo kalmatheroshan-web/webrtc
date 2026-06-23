@@ -25,7 +25,7 @@ io.on("connection", (socket) => {
   console.log("User Connected:", socket.id);
 
   // Receive Offer
-  socket.on("offer", (offer) => { 
+  socket.on("offer", (offer) => {
     console.log("Offer received");
 
     socket.broadcast.emit("offer", offer);
@@ -37,7 +37,7 @@ io.on("connection", (socket) => {
 
     socket.broadcast.emit("answer", answer);
   });
- 
+
   // Receive ICE Candidate
   socket.on("ice-candidate", (candidate) => {
     console.log("ICE Candidate received");
@@ -45,19 +45,6 @@ io.on("connection", (socket) => {
     socket.broadcast.emit("ice-candidate", candidate);
   });
 
-  socket.on("call-ended", () => {
-
-    alert("Remote user ended the call");
-
-    if (remoteStream) {
-        remoteStream.getTracks().forEach(track => {
-            track.stop();
-        });
-    }
-
-    remoteVideo.srcObject = null;
-});
- 
   socket.on("disconnect", () => {
     console.log("User disconnected:", socket.id);
   });

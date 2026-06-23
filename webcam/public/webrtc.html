@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebRTC 1-to-1 Dashboard</title>
+    <meta name="description" content="Real-time peer-to-peer video connection dashboard interface." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <main class="call-screen">
+        <div class="backdrop" aria-hidden="true"></div>
+
+        <div class="container">
+            <header class="header-bar float-up">
+                <div class="top-status">
+                    <div class="status-label">
+                        <span class="status-dot"></span>
+                        <span>WebRTC Secure Link</span>
+                    </div>
+                    <span class="call-time">00:14:42</span>
+                </div>
+
+                <div class="connection-quality">
+                    <div class="bars">
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                    </div>
+                    <span class="latency">24ms</span>
+                </div>
+            </header>
+
+            <div class="video-workspace float-up" style="animation-delay: 0.1s;">
+                <section class="remote-feed">
+                    <video class="remote-video" autoplay playsinline></video>
+
+                    <div class="remote-empty">
+                        <div class="avatar-ring">
+                            <span class="status-dot pulse-dot"></span>
+                        </div>
+                        <p class="title">Waiting for peer connection…</p>
+                        <p class="hint">Invite code ready</p>
+                    </div>
+
+                    <div class="remote-identity">
+                        <div class="badge">
+                            <span class="dot"></span>
+                            <span>Remote Participant</span>
+                        </div>
+                        <div class="badge badge-specs">1080p stream</div>
+                    </div>
+
+                    <button type="button" class="btn-expand" aria-label="Toggle Dashboard Fullscreen">
+                        <i data-lucide="maximize-2"></i>
+                    </button>
+                </section>
+
+                <div class="local-pip">
+                    <div class="pip-inner">
+                        <video class="local-video" autoplay playsinline muted></video>
+                        <div class="pip-overlay"></div>
+                        <div class="pip-label">
+                            <span class="dot"></span>
+                            <span>You</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-dock float-up" style="animation-delay: 0.2s;">
+                <button type="button" class="control-btn" id="micBtn" onclick="handleMic()"
+                    aria-label="Toggle Microphone Feed">
+                    <i id="micIcon" data-lucide="mic"></i>
+                </button>
+
+                <button type="button" class="control-btn" id="cameraBtn" onclick="handleCamera()"
+                    aria-label="Toggle Camera Capture">
+                    <i id="cameraIcon" data-lucide="video"></i>
+                </button>
+
+                <div class="divider"></div>
+
+                <button type="button" class="control-btn" id="screenShareBtn" onclick="shareScreen()"
+                    aria-label="Initiate Screen Share Channel">
+                    <i id="screenShareIcon" data-lucide="monitor-up"></i>
+                </button>
+
+                <div class="divider"></div>
+
+                <button type="button" class="btn-on" id="endCallBtn" onclick="createAns()">
+                    <i data-lucide="phone"></i>
+                    <span>Call</span>
+                </button>
+                <button type="button" class="btn-end" id="endCallBtn" onclick="disconnectCall()">
+                    <i data-lucide="phone-off"></i>
+                    <span>End Call</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="main.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+
+</html>
