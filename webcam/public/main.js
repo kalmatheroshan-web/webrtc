@@ -2,287 +2,212 @@ const socket = io();
 
 let localStream = null;
 let remoteStream = null;
+let screenStream = null;
+let peerConnection = null;
+let isSharingScreen = false;
 
+const localVideo = document.getElementById("localVideo");
+const remoteVideo = document.getElementById("remoteVideo");
 
-const localVideo = document.querySelector(".local-video");
-const remoteVideo = document.querySelector(".remote-video");
+const rtcConfig = {
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+};
 
-// Create Peer Connection
-let peerConnection = new RTCPeerConnection({
-    iceServers: [
-        {
-            urls: "stun:stun.l.google.com:19302"
+// --- Core Media & Connection Setup ---
+async function initLocalMedia() {
+
+    if (localStream)
+        return localStream;
+
+    try {
+        localStream =
+            await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
+
+        if (localVideo) {
+            localVideo.srcObject = localStream;
         }
-    ]
-});
 
-async function main() {
+        return localStream;
 
-    // get your camera + audio access
-    localStream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true
-    });
+    } catch (err) {
 
-    localVideo.srcObject = localStream;
+        // screen sharing
+        console.error("Error accessing camera/microphone:", err);
+        try {
+            localStream = await navigator.mediaDevices.getDisplayMedia({
+                video: true,
+                audio: false
+            });
+            if (localVideo) { localVideo.srcObject = localStream; }
 
-    localStream.getTracks().forEach(track => {
-        peerConnection.addTrack(track, localStream);
-    })
+            return localStream;
+        } catch (screenErr) {
+            console.error("Screen sharing failed:", screenErr);
+            alert("No camera/microphone found and screen sharing was cancelled.");
+            return null;
+        }
+    }
+}
 
-    remoteStream = new MediaStream();
+function getOrCreatePeerConnection() {
+    if (peerConnection) return peerConnection;
 
-    // Remote stream handler
-    peerConnection.ontrack = function (event) {
-        remoteVideo.srcObject = event.streams[0];
+    peerConnection = new RTCPeerConnection(rtcConfig);
+
+    // Attach local tracks
+    if (localStream) {
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
     }
 
-    // ICE candidate handler
-    peerConnection.onicecandidate = (event) => {
-        if (event.candidate) {
-            socket.emit("ice-candidate", event.candidate);
+    // Set up remote stream pipelines
+    remoteStream = new MediaStream();
+    if (remoteVideo) remoteVideo.srcObject = remoteStream;
+
+    peerConnection.ontrack = (event) => {
+        remoteStream.addTrack(event.track)
+        const placeholder = document.querySelector(".remote-empty");
+        if (placeholder) {
+            placeholder.classList.add("hidden");
         }
     };
+
+    peerConnection.onicecandidate = (event) => {
+        if (event.candidate) socket.emit("ice-candidate", event.candidate);
+    };
+
+    return peerConnection;
 }
-main();
 
+// Automatically request camera/mic access on load
+initLocalMedia();
 
+// --- Signaling Core ---
 
-async function createOff() {
-    //create offer
-    const offer = await peerConnection.createOffer();
-    await peerConnection.setLocalDescription(offer);
-
+async function createOffer() {
+    await initLocalMedia();
+    const pc = getOrCreatePeerConnection();
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
     socket.emit("offer", offer);
 }
 
 async function createAns(offer) {
-    await peerConnection.setRemoteDescription(
-        new RTCSessionDescription(offer)
-    );
-
-    const answer = await peerConnection.createAnswer();
-
-    await peerConnection.setLocalDescription(answer);
-
+    await initLocalMedia();
+    const pc = getOrCreatePeerConnection();
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
     socket.emit("answer", answer);
 }
 
-async function exchangeCandidate(candidate) {
+// --- Call Management Lifecycle ---
 
-    try {
-        await peerConnection.addIceCandidate(
-            new RTCIceCandidate(candidate)
-        );
-    } catch (err) {
-        console.error(err);
+function disconnectCall() {
+    // Stop all media tracks safely
+    [localStream, remoteStream, screenStream].forEach(stream => {
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    });
+
+    if (peerConnection) {
+        peerConnection.close();
     }
+
+    if (localVideo) localVideo.srcObject = null;
+    if (remoteVideo) remoteVideo.srcObject = null;
+
+    localStream = null;
+    remoteStream = null;
+    screenStream = null;
+    peerConnection = null;
+    isSharingScreen = false;
+
+    console.log("Call disconnected cleanly.");
+
+    // Inside your disconnectCall() function, add this line:
+    const placeholder = document.querySelector(".remote-empty");
+    if (placeholder) {
+        placeholder.classList.remove("hidden");
+    }
+
+    initLocalMedia();
 }
 
-
-async function disconnectCall() {
-    try {
-        // Stop local media
-        if (localStream) {
-            localStream.getTracks().forEach(track => track.stop());
-        }
-
-        // Stop remote media
-        if (remoteStream) {
-            remoteStream.getTracks().forEach(track => track.stop());
-        }
-
-        // Close WebRTC connection
-        if (peerConnection) {
-            peerConnection.ontrack = null;
-            peerConnection.onicecandidate = null;
-            peerConnection.onconnectionstatechange = null;
-
-            peerConnection.close();
-        }
-
-        // Clear video elements
-        if (localVideo) localVideo.srcObject = null;
-        if (remoteVideo) remoteVideo.srcObject = null;
-
-        // Notify remote peer
-        if (socket?.connected) {
-            socket.emit("call-ended");
-        }
-
-        // Clear references
-        localStream = null;
-        remoteStream = null;
-        peerConnection = null;
-
-        console.log("Call ended");
-    } catch (error) {
-        console.error("Error disconnecting call:", error);
+function updateLucideIcon(elementId, newIcon) {
+    const icon = document.getElementById(elementId);
+    if (icon) {
+        icon.setAttribute("data-lucide", newIcon);
+        lucide.createIcons();
     }
 }
 
 function handleMic() {
-
     const audioTrack = localStream?.getAudioTracks()[0];
-
     if (!audioTrack) return;
-
     audioTrack.enabled = !audioTrack.enabled;
-
-    const micIcon = document.getElementById("micIcon");
-
-    if (audioTrack.enabled) {
-        micIcon.setAttribute("data-lucide", "mic");
-    } else {
-        micIcon.setAttribute("data-lucide", "mic-off");
-    }
-
-    lucide.createIcons();
+    updateLucideIcon("micIcon", audioTrack.enabled ? "mic" : "mic-off");
 }
-
 
 function handleCamera() {
-
     const videoTrack = localStream?.getVideoTracks()[0];
-
     if (!videoTrack) return;
-
     videoTrack.enabled = !videoTrack.enabled;
+    updateLucideIcon("cameraIcon", videoTrack.enabled ? "video" : "video-off");
+}
 
-    const cameraIcon = document.getElementById("cameraIcon");
+async function toggleScreenShare(sender) {
 
-    if (videoTrack.enabled) {
-        cameraIcon.setAttribute("data-lucide", "video");
+    if (isSharingScreen) {
+        // Stop Screen Share (Revert to camera)
+        if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+        const cameraTrack = localStream?.getVideoTracks()[0];
+        if (cameraTrack && sender) await sender.replaceTrack(cameraTrack);
+
+        if (localVideo) localVideo.srcObject = localStream;
+        isSharingScreen = false;
+        updateLucideIcon("screenShareIcon", "monitor-up");
     } else {
-        cameraIcon.setAttribute("data-lucide", "video-off");
-    }
+        // Start Screen Share
+        try {
+            if (!navigator.mediaDevices?.getDisplayMedia) return alert("Screen sharing unsupported.");
+            console.log('hello');
+            screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+            const screenTrack = screenStream.getVideoTracks()[0];
+            if (!sender) return console.error("No active video pipeline sender found.");
 
-    lucide.createIcons();
-}
+            await sender.replaceTrack(screenTrack);
+            if (localVideo) localVideo.srcObject = screenStream;
+            isSharingScreen = true;
+            updateLucideIcon("screenShareIcon", "monitor-off");
 
-let isSharingScreen = false;
-let screenStream = null;
-
-async function shareScreen() {
-
-    try {
-
-        if (isSharingScreen) return;
-
-
-        if (!navigator.mediaDevices?.getDisplayMedia) {
-            alert("Screen sharing is not supported on this device/browser.");
-            return;
+            // Handle browser native "Stop Sharing" overlay button click
+            screenTrack.onended = () => toggleScreenShare(sender);
+        } catch (err) {
+            console.error("Screen share deployment rejected:", err);
         }
-
-        // Capture screen
-        screenStream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: false
-        });
-
-        const screenTrack = screenStream.getVideoTracks()[0];
-
-        // Find current video sender
-        const sender = peerConnection
-            .getSenders()
-            .find(sender =>
-                sender.track &&
-                sender.track.kind === "video"
-            );
-
-        if (!sender) {
-            console.error("No video sender found");
-            return;
-        }
-
-        // Replace camera with screen
-        await sender.replaceTrack(screenTrack);
-
-        // Show screen locally
-        localVideo.srcObject = screenStream;
-
-        isSharingScreen = true;
-
-        const icon = document.getElementById("screenShareIcon");
-
-        if (icon) {
-            icon.setAttribute(
-                "data-lucide",
-                "monitor-off"
-            );
-
-            lucide.createIcons();
-        }
-
-        console.log("Screen sharing started");
-
-        // User clicks "Stop sharing"
-        screenTrack.onended = async () => {
-
-            try {
-
-                const cameraTrack =
-                    localStream.getVideoTracks()[0];
-
-                if (cameraTrack) {
-                    await sender.replaceTrack(cameraTrack);
-                }
-
-                localVideo.srcObject = localStream;
-
-                isSharingScreen = false;
-
-                if (icon) {
-                    icon.setAttribute(
-                        "data-lucide",
-                        "monitor-up"
-                    );
-
-                    lucide.createIcons();
-                }
-
-                console.log(
-                    "Screen sharing stopped"
-                );
-
-            } catch (err) {
-                console.error(err);
-            }
-        };
-
-    } catch (err) {
-        alert(err);
-        console.error(
-            "Screen sharing cancelled:",
-            err
-        );
     }
 }
 
-socket.on("offer", async (offer) => {
-    await createAns(offer);
-});
+function shareScreen() {
+    const sender = peerConnection?.getSenders().find(s => s.track?.kind === "video");
+    toggleScreenShare(sender);
+}
+
+// --- Network Signaling Subscriptions ---
+
+socket.on("offer", async (offer) => await createAns(offer));
 
 socket.on("answer", async (answer) => {
-    await peerConnection.setRemoteDescription(
-        new RTCSessionDescription(answer)
-    );
+    if (peerConnection) await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
 });
 
 socket.on("ice-candidate", async (candidate) => {
-    await exchangeCandidate(candidate);
+    if (peerConnection) await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
 });
 
 socket.on("call-ended", () => {
-
-    alert("Remote user ended the call");
-
-    if (remoteStream) {
-        remoteStream.getTracks().forEach(track => {
-            track.stop();
-        });
-    }
-
-    remoteVideo.srcObject = null;
+    alert("Remote partner hung up.");
+    disconnectCall();
 });

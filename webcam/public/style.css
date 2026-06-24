@@ -14,11 +14,14 @@
 
 * {
   box-sizing: border-box;
+  user-select: none;
 }
 
 html,
 body {
-  height: 100%;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   background-color: var(--background);
@@ -30,11 +33,12 @@ body {
 
 .call-screen {
   position: relative;
-  width: 100%;
-  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
+
 
 .backdrop {
   position: absolute;
@@ -125,9 +129,18 @@ body {
   background-color: var(--success);
 }
 
-.bar:nth-child(1) { height: 4px; }
-.bar:nth-child(2) { height: 7px; }
-.bar:nth-child(3) { height: 10px; }
+.bar:nth-child(1) {
+  height: 4px;
+}
+
+.bar:nth-child(2) {
+  height: 7px;
+}
+
+.bar:nth-child(3) {
+  height: 10px;
+}
+
 .bar:nth-child(4) {
   height: 7px;
   background-color: rgba(255, 255, 255, 0.2);
@@ -305,7 +318,12 @@ body {
   transition: all 0.4s var(--ease-out-expo);
 }
 
-@media (min-width: 480px) { .local-pip { width: 140px; } }
+@media (min-width: 480px) {
+  .local-pip {
+    width: 140px;
+  }
+}
+
 @media (min-width: 768px) {
   .local-pip {
     width: 180px;
@@ -313,7 +331,12 @@ body {
     right: 1.5rem;
   }
 }
-@media (min-width: 1024px) { .local-pip { width: 220px; } }
+
+@media (min-width: 1024px) {
+  .local-pip {
+    width: 220px;
+  }
+}
 
 .pip-inner {
   position: relative;
@@ -365,7 +388,8 @@ body {
   position: absolute;
   bottom: 1rem;
   left: 50%;
-  translate: -50% 0; /* Ensures flawless centering alignment */
+  translate: -50% 0;
+  /* Ensures flawless centering alignment */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -511,10 +535,13 @@ body {
 
 /* --- Performance Animations --- */
 @keyframes pulse-dot {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
+
   50% {
     opacity: 0.5;
     transform: scale(1.25);
@@ -534,8 +561,41 @@ body {
     opacity: 0;
     transform: translateY(16px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+#localVideo {
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+
+  background-color: #0b0f19;
+
+  transform: scaleX(-1);
+  transition: all 0.3s ease;
+}
+
+#remoteVideo {
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+
+  background-color: #0b0f19;
+
+  transform: scaleX(-1);
+  transition: all 0.3s ease;
+}
+
+/* Add this to your CSS file */
+.remote-empty.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
